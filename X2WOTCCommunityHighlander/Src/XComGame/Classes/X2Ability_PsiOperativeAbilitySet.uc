@@ -284,8 +284,14 @@ static function X2AbilityTemplate StasisShield()
 
 static function X2AbilityTemplate Solace()
 {
-	local X2AbilityTemplate             Template;
-	local X2Effect_Solace               Effect;
+	local X2AbilityTemplate								Template;
+	local X2Effect_Solace								Effect;
+	// Variables for Issue #1631
+	local X2AbilityTrigger_EventListener                NewUnitTrigger;
+	local X2AbilityTrigger_EventListener                TeamChangeTrigger;
+	local X2AbilityTrigger_EventListener                SourceDeathTrigger;
+	local X2Condition_UnitEffectsWithAbilitySource      DupeCondition;
+	local X2AbilityMultiTarget_AllAllies				SolaceMultiTarget;
 
 	`CREATE_X2ABILITY_TEMPLATE(Template, 'Solace');
 
@@ -296,8 +302,24 @@ static function X2AbilityTemplate Solace()
 
 	Template.AbilityToHitCalc = default.DeadEye;
 	Template.AbilityTargetStyle = default.SelfTarget;
-	Template.AbilityTriggers.AddItem(default.UnitPostBeginPlayTrigger);
-	Template.AbilityMultiTargetStyle = new class'X2AbilityMultiTarget_AllAllies';
+
+	// Begin Issue #1631
+	/// HL-Docs: ref:Bugfixes; issue:1631
+	/// Solace now applies to units entering play after the psi operative (reinforcements, mind-controlled
+	/// enemies), includes the operative itself in multitarget conditions so the aura FX survive the last 
+	// ally leaving range, plays its FX correctly on a fresh mission and after loading, and no longer submits 
+	// cleanse game states for units with nothing to cleanse.
+
+	// Issue #1631 - Remove post-begin play trigger - the handler in XCGS_Ability unregisters OnUnitBeginPlay 
+	// (killing the NewUnitTrigger listener below).
+	// Template.AbilityTriggers.AddItem(default.UnitPostBeginPlayTrigger);
+
+	// Issue #1631 - Use multi-target as before but permit the caster as a target - prevents the activation / deactivation PFX being torn
+	// down when the last unit leaves the aura. 
+	SolaceMultiTarget = new class'X2AbilityMultiTarget_AllAllies';
+	SolaceMultiTarget.bAllowSameTarget = true;
+	Template.AbilityMultiTargetStyle = SolaceMultiTarget;	
+	// End Issue #1631
 
 	Effect = new class'X2Effect_Solace';
 	Effect.BuildPersistentEffect(1, true, false);
@@ -308,15 +330,79 @@ static function X2AbilityTemplate Solace()
 	Effect.bDupeForSameSourceOnly = true;
 	Template.AddMultiTargetEffect(Effect);
 
+	// Begin Issue #1631
+	// Use defined event triggers to place the Solace effect on all units (these now include spawned units and units which have 
+	// joined the XCOM team (e.g. by mind control). Prevents the ability being added to units that already have it via UnitEffectsWithAbilitySource
+	// and force-removes perk-content target PFX on source unit death
+	DupeCondition = new class'X2Condition_UnitEffectsWithAbilitySource';
+	DupeCondition.AddExcludeEffect(class'X2Effect_Solace'.default.EffectName, 'AA_DuplicateEffectIgnored');
+	Template.AbilityMultiTargetConditions.AddItem(DupeCondition);
+
+	NewUnitTrigger = new class'X2AbilityTrigger_EventListener';
+	NewUnitTrigger.ListenerData.Deferral = ELD_OnStateSubmitted;
+	NewUnitTrigger.ListenerData.EventID = 'OnUnitBeginPlay';
+	NewUnitTrigger.ListenerData.Filter = eFilter_None;
+	NewUnitTrigger.ListenerData.EventFn = class'XComGameState_Ability'.static.AbilityTriggerEventListener_SelfWithAdditionalTargets;
+	Template.AbilityTriggers.AddItem(NewUnitTrigger);
+
+	TeamChangeTrigger = new class'X2AbilityTrigger_EventListener';
+	TeamChangeTrigger.ListenerData.Deferral = ELD_OnStateSubmitted;
+	TeamChangeTrigger.ListenerData.EventID = 'UnitChangedTeam';
+	TeamChangeTrigger.ListenerData.Filter = eFilter_None;
+	TeamChangeTrigger.ListenerData.EventFn = class'XComGameState_Ability'.static.AbilityTriggerEventListener_SelfWithAdditionalTargets;
+	Template.AbilityTriggers.AddItem(TeamChangeTrigger);
+
+	SourceDeathTrigger = new class'X2AbilityTrigger_EventListener';
+	SourceDeathTrigger.ListenerData.Deferral = ELD_OnStateSubmitted;
+	SourceDeathTrigger.ListenerData.EventID = 'UnitDied';
+	SourceDeathTrigger.ListenerData.Filter = eFilter_Unit;
+	SourceDeathTrigger.ListenerData.EventFn = class'XComGameState_Ability'.static.ClearSolacePFXOnSourceDeathListener;
+	Template.AbilityTriggers.AddItem(SourceDeathTrigger);
+
+	// Caster cannot be dead - prevents perk content PFX from playing on corpses
+	Template.AbilityShooterConditions.AddItem(default.LivingShooterProperty);
+
+	// Prevents duplicate target perk content PFX from playing with the adjusted BuildVis function and prevents
+	// SyncVisualizer from skipping the target PFX on mission load.
+	Template.bSkipPerkActivationActions = true;
+	Template.bSkipPerkActivationActionsSync = false;
+	// End Issue #1631
+
 	Template.AdditionalAbilities.AddItem('SolaceCleanse');
 	Template.AdditionalAbilities.AddItem('SolacePassive');
 
 	Template.bSkipFireAction = true;
 	Template.BuildNewGameStateFn = TypicalAbility_BuildGameState;
-	Template.BuildVisualizationFn = TypicalAbility_BuildVisualization;
+	// Single Line for Issue #1631 - Use new visualization function instead of typicalability_buildvis 
+	Template.BuildVisualizationFn = Solace_BuildVisualization;
 
 	return Template;
 }
+
+// Begin Issue #1631
+// New BuildVis function which manually adds AbilityPerkStart and AbilityPerkEnd to the vis tree,
+// which prevents ContextBuildVisualization from skipping the addition of the target activation / deactivation & duration 
+// PFX to the relevant arrays on mission start.
+static function Solace_BuildVisualization(XComGameState VisualizeGameState)
+{
+	local XComGameStateHistory History;
+	local XComGameStateContext_Ability Context;
+	local VisualizationActionMetadata ActionMetadata;
+	local StateObjectReference SourceRef;
+
+	History = `XCOMHISTORY;
+	Context = XComGameStateContext_Ability(VisualizeGameState.GetContext());
+	SourceRef = Context.InputContext.SourceObject;
+
+	ActionMetadata.StateObject_OldState = History.GetGameStateForObjectID(SourceRef.ObjectID, eReturnType_Reference, VisualizeGameState.HistoryIndex - 1);
+	ActionMetadata.StateObject_NewState = VisualizeGameState.GetGameStateForObjectID(SourceRef.ObjectID);
+	ActionMetadata.StateObjectRef = SourceRef;
+	ActionMetadata.VisualizeActor = History.GetVisualizer(SourceRef.ObjectID);
+
+	class'X2Action_AbilityPerkStart'.static.AddToVisualizationTree(ActionMetadata, Context, false, ActionMetadata.LastActionAdded);
+	class'X2Action_AbilityPerkEnd'.static.AddToVisualizationTree(ActionMetadata, Context, false, ActionMetadata.LastActionAdded);	
+}
+// End Issue #1631
 
 static function X2AbilityTemplate SolacePassive()
 {
@@ -334,7 +420,7 @@ static function X2AbilityTemplate SolaceCleanse(name TemplateName,
 	local X2Effect_RemoveEffects                MindControlRemovalEffect;
 	local X2Condition_UnitProperty              EnemyCondition;
 	local X2Condition_UnitProperty              FriendCondition;
-
+	local X2Condition_SolaceCleanseNeeded		NeedsToBeCleansedCondition;
 
 	`CREATE_X2ABILITY_TEMPLATE(Template, TemplateName);
 
@@ -373,13 +459,18 @@ static function X2AbilityTemplate SolaceCleanse(name TemplateName,
 	MindControlRemovalEffect.TargetConditions.AddItem(EnemyCondition);
 	Template.AddTargetEffect(MindControlRemovalEffect);
 
-
 	DistanceCondition = new class'X2Condition_UnitProperty';
 	DistanceCondition.RequireWithinRange = true;
 	DistanceCondition.WithinRange = TileRange * class'XComWorldData'.const.WORLD_StepSize;
 	DistanceCondition.ExcludeFriendlyToSource = false;
 	DistanceCondition.ExcludeHostileToSource = false;
 	Template.AbilityTargetConditions.AddItem(DistanceCondition);
+
+	// Begin Issue #1631 - Add new condition to restrict cleanse to units that actually require it
+	// This prevents creation of un-necessary game-states for units which are not modified in any way and helps with save bloat
+	NeedsToBeCleansedCondition = new class'X2Condition_SolaceCleanseNeeded';
+	Template.AbilityTargetConditions.AddItem(NeedsToBeCleansedCondition);
+	// End Issue #1631
 
 	Template.bSkipFireAction = true;
 	Template.BuildNewGameStateFn = TypicalAbility_BuildGameState;
