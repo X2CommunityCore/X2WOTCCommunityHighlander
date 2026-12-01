@@ -1508,7 +1508,9 @@ simulated function SetupDropshipMatinee()
 			{
 				if (DLCInfos[i].LoadingScreenOverrideTransitionMap(, Unit))
 				{
-					UnitPawn.CreateVisualInventoryAttachments(none, Unit); // spawn weapons and other visible equipment
+					// Start Issue # 1641
+					UnitPawn.CreateVisualInventoryAttachments(none, Unit, none, false); // spawn weapons and other visible equipment
+					// End Issue # 1641
 					break; // only needs to be done once
 				}
 			}
