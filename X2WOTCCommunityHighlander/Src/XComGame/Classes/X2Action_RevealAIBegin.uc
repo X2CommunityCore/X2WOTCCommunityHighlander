@@ -668,6 +668,10 @@ Begin:
 				bAnyEvaluatingStance = false;
 				for (FocusUnitIndex = 0; FocusUnitIndex < RevealedUnitVisualizers.Length; ++FocusUnitIndex)
 				{
+					// Single line for Issue #1517 - Base-game doesn't reset FocusUnitPawn inside this loop, therefore
+					// only the last unit visualizer in the matinee group is tested. Defensively check all Revealed Units 
+					// instead, as evaluating stance in matinee may cause move-to-origin bugs. 
+					FocusUnitPawn = RevealedUnitVisualizers[FocusUnitIndex];
 					bAnyEvaluatingStance = bAnyEvaluatingStance || FocusUnitPawn.m_kGameUnit.IdleStateMachine.IsEvaluatingStance();
 				}
 
