@@ -5394,7 +5394,8 @@ Begin:
 function ExecuteNextSessionCommand()
 {
 	//Tell the content manager to build its list of required content based on the game state that we just built and added.
-	`CONTENT.RequestContent();
+	// `CONTENT.RequestContent();
+	class'CHHelpers'.static.RequestContent(); // Single line for Issue #1650
 	ConsoleCommand(NextSessionCommandString);
 }
 

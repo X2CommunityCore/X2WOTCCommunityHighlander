@@ -2777,7 +2777,8 @@ private event PreloadSaveGameData(byte LocalUserNum, bool Success, int GameNum, 
 		}
 
 		//Fills out the 'RequestedArchetypes' array in the content manager by iterating the state objects in the recently loaded history
-		`CONTENT.RequestContent();
+		// `CONTENT.RequestContent();
+		class'CHHelpers'.static.RequestContent(); // Single line for Issue #1650
 
 		//Check to see if we have campaign settings. If so, see if we have DLCs that have been newly added that should process - and if so
 		//add them to our list of required DLC

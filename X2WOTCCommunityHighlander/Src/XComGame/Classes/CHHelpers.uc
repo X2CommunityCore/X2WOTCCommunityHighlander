@@ -708,6 +708,64 @@ static function UpdateTransitionMap()
 }
 // End Issue #388
 
+// Start Issue #1650
+/// HL-Docs: ref:Bugfixes; issue:1650
+/// Speed up listing the assets to load for a mission, the Avenger or a saved game, which could stall the loading screen in long campaigns.
+//
+// Script version of the native XComContentManager.RequestContent(), which calls RequestResources on every object of the start state.
+// Each call from native code copies the whole list twice, a call from script passes it by reference.
+static function RequestContent()
+{
+	local XComGameStateHistory History;
+	local XComGameState StartState;
+	local array<string> Archetypes;
+
+	History = `XCOMHISTORY;
+	StartState = History.GetGameStateFromHistory(History.FindStartStateIndex());
+
+	// Without a start state, the native version reads a cache that script cannot access.
+	if (StartState == none)
+	{
+		`CONTENT.RequestContent();
+		return;
+	}
+
+	AddStateResources(StartState, Archetypes);
+	AddDLCResources(Archetypes);
+
+	`CONTENT.RequiredArchetypes = Archetypes;
+}
+
+static function AddStateResources(XComGameState GameState, out array<string> Archetypes)
+{
+	local XComGameState_BaseObject StateObject;
+
+	foreach GameState.IterateByClassType(class'XComGameState_BaseObject', StateObject)
+	{
+		if (!StateObject.IsPendingKill())
+		{
+			StateObject.RequestResources(Archetypes);
+		}
+	}
+}
+
+static function AddDLCResources(out array<string> Archetypes)
+{
+	local array<X2DownloadableContentInfo> DLCInfos;
+	local int DLCIndex, ResourceIndex;
+
+	DLCInfos = `ONLINEEVENTMGR.GetDLCInfos(false);
+
+	for (DLCIndex = 0; DLCIndex < DLCInfos.Length; DLCIndex++)
+	{
+		for (ResourceIndex = 0; ResourceIndex < DLCInfos[DLCIndex].AdditionalDLCResources.Length; ResourceIndex++)
+		{
+			Archetypes.AddItem(DLCInfos[DLCIndex].AdditionalDLCResources[ResourceIndex]);
+		}
+	}
+}
+// End Issue #1650
+
 // Start Issue #476
 static function bool TargetingClassRequiresActivation(X2TargetingMethod TargetingMethod)
 {

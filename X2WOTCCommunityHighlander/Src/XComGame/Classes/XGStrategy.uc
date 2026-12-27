@@ -546,7 +546,8 @@ function LaunchTacticalBattle(optional int MissionID = -1)
 	History.AddGameStateToHistory(NewStartState);
 
 	//Tell the content manager to build its list of required content based on the game state that we just built and added.
-	`CONTENT.RequestContent();
+	// `CONTENT.RequestContent();
+	class'CHHelpers'.static.RequestContent(); // Single line for Issue #1650
 
 	// at the end of the session, the event listener needs to be cleared of all events and listeners; reset it
 	`XEVENTMGR.ResetToDefaults(false);
