@@ -79,6 +79,10 @@ var config array<float> TheLostVsAlienHitChanceAdjustment;
 // This array is tested against crit chance breakdown calculation to ignore modifiers that will be added by effects later
 var config array<name> CritUpgradesThatDontUseEffects;
 
+// Variable for Issue #1647
+// Substitutes the basegame crit removal for reaction fire to a sturdier, brute-force implementation
+var config bool OverzealousReactionCritNegation;
+
 function RollForAbilityHit(XComGameState_Ability kAbility, AvailableTarget kTarget, out AbilityResultContext ResultContext)
 {
 	local EAbilityHitResult HitResult;
@@ -849,8 +853,28 @@ function AddReactionCritModifier(XComGameState_Unit Shooter, XComGameState_Unit 
 		if (EffectTemplate != none && EffectTemplate.AllowReactionFireCrit(Shooter, Target))
 			return;
 	}
-
-	AddModifier(-m_ShotBreakdown.ResultTable[eHit_Crit], class'XLocalizedData'.default.ReactionFirePenalty, m_ShotBreakdown, eHit_Crit, bDebugLog);
+	
+	// Start Issue #1647
+	/// HL-Docs: feature:OverzealousReactionCritNegation; issue:1647; tags:tactical
+	/// This feature adds a config variable that alters how the HitCalc removes critical hit 
+	/// chance from reaction fire (that isn't allowed to crit due to the absence of Cool Under
+	/// Pressure or similar effects). Instead of zeroing out the Crit Chance before proceeding
+	/// to `FinalizeHitChance()`, a `eHit_Crit` Modifier of `-1000` is added to the `ShotBreakdown`.
+	/// The default `FinalizeHitChance()` function used by the basegame clamps all negative values
+	/// for `eHit_Crit` to zero; so, under most normal circumstances, this won't alter basegame
+	/// behavior.
+	///
+	/// It may be useful for mods that utilize `OverrideFinalHitChanceFns` to distinguish when
+	/// `eHit_Crit` is naturally calculated to 0 and when `AddReactionCritModifier()` removed it.
+	if (default.OverzealousReactionCritNegation)
+	{
+		AddModifier(-1000, class'XLocalizedData'.default.ReactionFirePenalty, m_ShotBreakdown, eHit_Crit, bDebugLog);
+	}
+	else
+	{
+		AddModifier(-m_ShotBreakdown.ResultTable[eHit_Crit], class'XLocalizedData'.default.ReactionFirePenalty, m_ShotBreakdown, eHit_Crit, bDebugLog);
+	}
+	// End Issue #1647
 }
 
 function int GetWeaponRangeModifier(XComGameState_Unit Shooter, XComGameState_Unit Target, XComGameState_Item Weapon)
