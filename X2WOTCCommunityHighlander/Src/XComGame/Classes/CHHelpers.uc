@@ -711,26 +711,31 @@ static function UpdateTransitionMap()
 // Start Issue #1650
 /// HL-Docs: ref:Bugfixes; issue:1650
 /// Speed up listing the assets to load for a mission, the Avenger or a saved game, which could stall the loading screen in long campaigns.
-//
-// Script version of the native XComContentManager.RequestContent(), which calls RequestResources on every object of the start state.
-// Each call from native code copies the whole list twice, a call from script passes it by reference.
 static function RequestContent()
 {
 	local XComGameStateHistory History;
 	local XComGameState StartState;
+	local XComGameState_BaseObject StateObject;
 	local array<string> Archetypes;
 
 	History = `XCOMHISTORY;
 	StartState = History.GetGameStateFromHistory(History.FindStartStateIndex());
 
-	// Without a start state, the native version reads a cache that script cannot access.
-	if (StartState == none)
+	if (StartState != none)
 	{
-		`CONTENT.RequestContent();
-		return;
+		AddStateResources(StartState, Archetypes);
+	}
+	else
+	{
+		foreach History.IterateByClassType(class'XComGameState_BaseObject', StateObject)
+		{
+			if (!StateObject.IsPendingKill())
+			{
+				StateObject.RequestResources(Archetypes);
+			}
+		}
 	}
 
-	AddStateResources(StartState, Archetypes);
 	AddDLCResources(Archetypes);
 
 	`CONTENT.RequiredArchetypes = Archetypes;
