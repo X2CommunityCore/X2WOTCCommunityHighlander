@@ -658,6 +658,17 @@ event OnVisualizationIdle()
 				}
 			}
 		}
+
+		// Begin Issue #1486 - Do not cycle to the next unit when the current unit runs out of action points when X2AllowSelectAll is active
+		if (`CHEATMGR != none && `CHEATMGR.bAllowSelectAll
+			&& ControllingUnitState != none
+			&& !ControllingUnitState.IsDead()
+			&& !ControllingUnitState.IsIncapacitated()
+			&& !ControllingUnitState.bRemovedFromPlay)
+		{
+			bAvailableInputAction = true;
+		}
+		// End Issue #1486
 	}
 
 	if (!`REPLAY.bInTutorial)

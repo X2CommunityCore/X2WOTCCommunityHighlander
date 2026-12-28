@@ -5059,8 +5059,9 @@ simulated state TurnPhase_UnitActions
 		if( bActionsAvailable )
 		{
 			bWaitingForNewStates = true;	//If there are actions available, indicate that we are waiting for a decision on which one to take
-
-			if( !UnitActionPlayerIsRemote() )
+			// Single Line for Issue #1486 - Bypassing the reselection of the player visualizer when using X2AllowSelectAll prevents the game from 'tabbing away' from 
+			// units which are not on our team but which we may still may be controlling after issuing commands to that unit.
+			if( !UnitActionPlayerIsRemote() && (`CHEATMGR == none || !`CHEATMGR.bAllowSelectAll))
 			{				
 				PlayerState = XComGameState_Player(CachedHistory.GetGameStateForObjectID(UnitState.ControllingPlayer.ObjectID));
 				`assert(PlayerState != none);
