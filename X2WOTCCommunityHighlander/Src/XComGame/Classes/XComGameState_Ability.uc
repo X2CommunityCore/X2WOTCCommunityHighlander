@@ -2504,6 +2504,24 @@ function EventListenerReturn SolaceCleanseListener(Object EventData, Object Even
 	return ELR_NoInterrupt;
 }
 
+// Begin Issue #1631 - Manually clear Solace's perk content target duration FX when the operative dies
+function EventListenerReturn ClearSolacePFXOnSourceDeathListener(Object EventData, Object EventSource, XComGameState GameState, Name EventID, Object CallbackData)
+{
+	local XComGameState_Unit SourceUnit;
+	local XComGameState_Effect EffectState;
+
+	SourceUnit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(OwnerStateObject.ObjectID));
+	if (SourceUnit == none)
+		return ELR_NoInterrupt;
+
+	EffectState = class'X2Effect_Solace'.static.GetSolaceEffectFromSource(SourceUnit, SourceUnit.ObjectID);
+	if (EffectState != none)
+		X2Effect_Solace(EffectState.GetX2Effect()).OnUnitChangedTile(SourceUnit.TileLocation, EffectState, SourceUnit);
+
+	return ELR_NoInterrupt;
+}
+// End Issue #1631
+
 // Responds when a unit moves and checks to see if the moved unit passed through the burrowed Chryssalid's detection area
 // The primary target is the owner of this ability and the moved unit is set in multitarget
 function EventListenerReturn CheckForVisibleMovementInRadius_Self(Object EventData, Object EventSource, XComGameState GameState, Name EventID, Object CallbackData)
