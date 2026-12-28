@@ -5,8 +5,8 @@ $version_block = @'
 defaultproperties
 {
 	MajorVersion = 1;
-	MinorVersion = 32;
-	PatchVersion = 1;
+	MinorVersion = 33;
+	PatchVersion = 0;
 	Commit = "%COMMIT%";
 }
 '@
