@@ -41,7 +41,9 @@ function Init()
 	// Default to false, otherwise actions can proceed while we are not looking at them! However, in situations where there is a cine script camera this is desired.
 	CameraStack = `CAMERASTACK;
 	Camera = CameraStack.FindCameraWithTag('Cinescript');
-	if (Camera != None)
+	// Single line for Issue #1486 - Allow the look at camera to proceed if the CheatMgr is active
+	// This prevents a visualizer hang when using the OTS camera alongside X2AllowSelectAll
+	if (Camera != None || (`CHEATMGR != none && `CHEATMGR.bAllowSelectAll))
 	{
 		UpdateWhenInactive = true;
 	}

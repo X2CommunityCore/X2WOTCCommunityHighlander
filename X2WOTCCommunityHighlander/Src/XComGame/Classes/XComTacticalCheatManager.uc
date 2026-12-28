@@ -3946,14 +3946,15 @@ exec function X2AllowSelectAll(bool bSetting)
 {
 	bAllowSelectAll = bSetting;
 
-	if( bSetting && `XWORLD.bDebugEnableFOW )
+	// Begin Issue #1486 - Force visibility while the command is active, and restore it when it's switched off
+	ForceAllUnitsVisible = bSetting;
+
+	// FOW should be off while the command is active and on otherwise, so only toggle it if it's in the wrong state
+	if( bSetting == `XWORLD.bDebugEnableFOW )
 	{
 		ToggleFOW();
 	}
-	else if ( bSetting && !`XWORLD.bDebugEnableFOW )
-	{
-		ToggleFOW();
-	}
+	// End Issue #1486
 	
 	//Force all units to be visible
 	`TACTICALRULES.VisibilityMgr.ActorVisibilityMgr.OnVisualizationIdle();
