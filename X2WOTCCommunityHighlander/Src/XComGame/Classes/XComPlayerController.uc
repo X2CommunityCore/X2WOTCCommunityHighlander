@@ -1508,7 +1508,13 @@ simulated function SetupDropshipMatinee()
 			{
 				if (DLCInfos[i].LoadingScreenOverrideTransitionMap(, Unit))
 				{
-					UnitPawn.CreateVisualInventoryAttachments(none, Unit); // spawn weapons and other visible equipment
+					// Start Issue #1641
+					/// HL-Docs: ref:Bugfixes; issue:1641
+					/// Fixes pawn attachments such as sheaths missing from the pawn when loading into a mission that uses a custom dropship screen.
+					/// Calls CreateVisualInventoryAttachments with bSetAsVisualizer set to false, which prevents it from saving visualizers
+					/// for a temporary pawn into history and breaking the proper tactical pawn that gets created later.
+					UnitPawn.CreateVisualInventoryAttachments(none, Unit, none, false); // spawn weapons and other visible equipment
+					// End Issue #1641
 					break; // only needs to be done once
 				}
 			}
