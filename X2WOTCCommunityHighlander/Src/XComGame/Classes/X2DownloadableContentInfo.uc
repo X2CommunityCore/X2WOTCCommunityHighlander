@@ -1001,3 +1001,54 @@ static function bool AddArmoryUIStatMarkups(const ECharStatType Stat, out int Re
 {
 }
 // End Issue #1605
+
+// Start Issue #1655
+/// HL Docs: feature:ModifyUISummary_ItemStats; issue:1655; tags:strategy,ui
+/// Called from `XComGameState_Item::GetUISummary_DefaultStats` and `XComGameState_Item::GetUISummary_WeaponStats`.
+/// Allows to modify the list of stats in the UI summary for weapons and other equipment.
+/// Can be used for properties that cannot be put into UIStatMarkups, such as damage values.
+/// Use example:
+/// ```unrealscript
+///	static function ModifyUISummary_ItemStats(const XComGameState_Item ItemState, out array<UISummary_ItemStat> Stats, optional X2WeaponUpgradeTemplate PreviewUpgradeStats)
+///	{
+///		local UISummary_ItemStat Item;
+///		local X2WeaponTemplate WeaponTemplate;
+///		local WeaponDamageValue DamageValue;
+///		local int PreInt, PostInt;
+///		local string Label;
+///		
+///		WeaponTemplate = X2WeaponTemplate(ItemState.GetMyTemplate());
+///		if (WeaponTemplate != none)
+///		{
+///			Label = class'XLocalizedData'.default.DamageLabel;
+///			if (Stats.Find('Label', Label) == INDEX_NONE)
+///			{
+///				Item.Label = Label;
+///				ItemState.GetWeaponDamageValue(none, 'Soulfire', DamageValue);
+///				if (DamageValue.Damage > 0)
+///				{
+///					PreInt = DamageValue.Damage;
+///					PostInt = DamageValue.Damage;
+///					if (DamageValue.Spread > 0 || DamageValue.PlusOne > 0)
+///					{
+///						PreInt -= DamageValue.Spread;
+///						PostInt += DamageValue.Spread + ((DamageValue.PlusOne > 0) ? 1 : 0);
+///					}
+///					if (PreInt != PostInt)
+///					{
+///						Item.Value = string(PreInt) $ "-" $ string(PostInt);
+///					}
+///					else
+///					{
+///						Item.Value = string(PreInt);
+///					}
+///					Stats.AddItem(Item);
+///				}
+///			}
+///		}
+///	}
+/// ```
+static function ModifyUISummary_ItemStats(const XComGameState_Item ItemState, out array<UISummary_ItemStat> Stats, optional X2WeaponUpgradeTemplate PreviewUpgradeStats)
+{
+}
+// End Issue #1655
