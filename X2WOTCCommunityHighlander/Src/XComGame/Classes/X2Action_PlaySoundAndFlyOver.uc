@@ -140,6 +140,19 @@ function bool ShouldSkipCameraLookat()
 		return true;
 	}
 
+	/// HL-Docs: ref:Bugfixes; issue:1256
+	/// Prevents the infamous 'Running-Melee-Bug' where units circumstantially run off the edge of the map during
+	/// a moving melee attack. This is a two-part fix: 1: Skip "camera look-at" steps in the visualizer
+	/// if a unit is interrupting its own running melee (The attack then has to wait for the look-at to finish,
+	/// which may never occur once the unit is running off into the distance). 2: Don't restore full speed to
+	/// pawns which interrupt their own moves with abilities with no fire action (X2Action_AbilityPerkStart).
+	// Start Issue #1256
+	if (IsInterruptingOwnRunningMelee())
+	{
+		return true;
+	}
+	// End Issue #1256
+
 	// if this flyover is being played on a unit that is in a framed ability, then skip the camera.
 	// they are already guaranteed to be framed on screen, and the camera constantly jumping around
 	// mid ability looks really bad. This is a systemic feature, please do not hack around it
@@ -154,6 +167,28 @@ function bool ShouldSkipCameraLookat()
 
 	return false;
 }
+
+// Start Issue #1256 - Check if this unit's own running melee is currently interrupted
+function bool IsInterruptingOwnRunningMelee()
+{
+	local XComGameStateContext_Ability InterruptedAbility;
+	local X2AbilityTemplate Template;
+	local int Top;
+
+	Top = VisualizationMgr.InterruptionStack.Length - 1;
+	if (Unit == none || Top < 0)
+		return false;
+
+	InterruptedAbility = XComGameStateContext_Ability(VisualizationMgr.InterruptionStack[Top].InterruptContext);
+	if (InterruptedAbility == none
+		|| InterruptedAbility.InputContext.MovementPaths.Length == 0
+		|| InterruptedAbility.InputContext.SourceObject.ObjectID != Unit.ObjectID)
+		return false;
+
+	Template = class'X2AbilityTemplateManager'.static.GetAbilityTemplateManager().FindAbilityTemplate(InterruptedAbility.InputContext.AbilityTemplateName);
+	return Template != none && Template.bSkipMoveStop;
+}
+// End Issue #1256
 
 //------------------------------------------------------------------------------------------------
 simulated function SetSoundAndFlyOverParameters(SoundCue _Cue, string _FlyOverMessage, Name nSpeech, EWidgetColor _MessageColor, optional string _FlyOverIcon = "", optional float _LookAtDuration = 0.0f, optional bool _BlockUntilFinished = false, optional ETeam _VisibleTeam = eTeam_None, optional int _MessageBehavior = 0 /*class'UIWorldMessageMgr'.const.FXS_MSG_BEHAVIOR_FLOAT*/)
