@@ -414,7 +414,13 @@ simulated state Executing
 
 Begin:
 	//Run at full speed if we are interrupting
-	VisualizationMgr.SetInterruptionSloMoFactor(Unit, 1.0f);
+	// Start Issue #1256 - Don't restore full speed if the ability has no fire action and is interrupting this unit's
+	// own move. Otherwise the unit keeps running while its attack is still waiting for the interrupt to finish.
+	if (!(TrackHasNoFireAction && IsInterruptingOwnMove()))
+	{
+		VisualizationMgr.SetInterruptionSloMoFactor(Unit, 1.0f);
+	}
+	// End Issue #1256
 
 	if (NeedsDelay && TrackHasNoFireAction)
 	{
@@ -424,6 +430,24 @@ Begin:
 
 	CompleteAction();
 }
+
+// Start Issue #1256 - Check whether a unit is interrupting itself in the middle of its own move
+function bool IsInterruptingOwnMove()
+{
+	local XComGameStateContext_Ability InterruptedAbility;
+	local int Top;
+
+	Top = VisualizationMgr.InterruptionStack.Length - 1;
+	if (Unit == none || Top < 0)
+		return false;
+
+	InterruptedAbility = XComGameStateContext_Ability(VisualizationMgr.InterruptionStack[Top].InterruptContext);
+
+	return InterruptedAbility != none
+		&& InterruptedAbility.InputContext.MovementPaths.Length > 0
+		&& InterruptedAbility.InputContext.SourceObject.ObjectID == Unit.ObjectID;
+}
+// End Issue #1256
 
 DefaultProperties
 {
