@@ -1822,6 +1822,9 @@ simulated function array<UISummary_ItemStat> GetUISummary_DefaultStats()
 	local int Index, idx;
 	local X2EquipmentTemplate EquipmentTemplate;
 	local delegate<X2StrategyGameRulesetDataStructures.SpecialRequirementsDelegate> ShouldStatDisplayFn;
+	// New variables for Issue #1655
+	local array<X2DownloadableContentInfo> DLCInfos;
+	local int i;
 
 	EquipmentTemplate = X2EquipmentTemplate(m_ItemTemplate);
 
@@ -1885,6 +1888,14 @@ simulated function array<UISummary_ItemStat> GetUISummary_DefaultStats()
 		}
 	}
 
+	// Start Issue #1655
+	DLCInfos = `DLCHOOKMGR.GetDLCInfos('ModifyUISummary_ItemStats');
+	for (i = 0; i < DLCInfos.Length; ++i)
+	{
+		DLCInfos[i].ModifyUISummary_ItemStats(self, Stats);
+	}
+	// End Issue #1655
+
 	return Stats; 
 }
 simulated function array<UISummary_ItemStat> GetUISummary_WeaponStats(optional X2WeaponUpgradeTemplate PreviewUpgradeStats)
@@ -1897,7 +1908,9 @@ simulated function array<UISummary_ItemStat> GetUISummary_WeaponStats(optional X
 	local X2WeaponTemplate WeaponTemplate;
 	local delegate<X2StrategyGameRulesetDataStructures.SpecialRequirementsDelegate> ShouldStatDisplayFn;
 	local int Index;
-
+	// New variables for Issue #1655
+	local array<X2DownloadableContentInfo> DLCInfos;
+	local int i;
 	// Variables for Issue #237
 	local int PreInt, PostInt;
 	local EUIState ColorState;
@@ -2106,6 +2119,14 @@ simulated function array<UISummary_ItemStat> GetUISummary_WeaponStats(optional X
 			Stats.AddItem(Item);
 		}
 	}
+
+	// Start Issue #1655
+	DLCInfos = `DLCHOOKMGR.GetDLCInfos('ModifyUISummary_ItemStats');
+	for (i = 0; i < DLCInfos.Length; ++i)
+	{
+		DLCInfos[i].ModifyUISummary_ItemStats(self, Stats, PreviewUpgradeStats);
+	}
+	// End Issue #1655
 
 	return Stats;
 }
